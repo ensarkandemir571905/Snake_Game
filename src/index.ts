@@ -8,15 +8,23 @@ const tileSize = 20;
 const gridSize = 20;
 
 const food = new Food(gridSize);
-const snake = new Snake(10, 10); // Start in der Mitte des Feldes
+const snake = new Snake(10, 10);
 
-// Auf Tastendrücke reagieren.
-// "(event) => { ... }" ist eine Lambda-Funktion wie in C#.
+// "let" statt "const": Diese Werte ändern sich während des Spiels.
+let score = 0;
+let gameOver = false;
+
 document.addEventListener("keydown", (event) => {
-  // switch vergleicht event.key mit den einzelnen "case"-Werten.
+  // Nach Game Over startet die Eingabetaste das Spiel neu,
+  // indem sie die Seite neu lädt. "return" beendet die Funktion hier.
+  if (gameOver && event.key === "Enter") {
+    location.reload();
+    return;
+  }
+
   switch (event.key) {
     case "ArrowUp":
-      snake.setDirection(0, -1); // y wird kleiner = nach oben
+      snake.setDirection(0, -1);
       break;
     case "ArrowDown":
       snake.setDirection(0, 1);
@@ -30,17 +38,52 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// Ein Durchlauf des Spiels: bewegen, Feld löschen, alles neu zeichnen.
 function gameLoop(): void {
+  // Nach Game Over bleibt das Bild stehen.
+  if (gameOver) {
+    return;
+  }
+
   snake.move();
 
-  // Das ganze Feld schwarz übermalen, sonst bleiben alte Bilder stehen.
+  // Wand oder eigenen Körper getroffen?
+  if (snake.hitsWall(gridSize) || snake.hitsItself()) {
+    gameOver = true;
+  }
+
+  // Liegt der Kopf auf dem Futter?
+  if (snake.x === food.x && snake.y === food.y) {
+    snake.grow();
+    food.respawn();
+    score++; // erhöht score um 1
+  }
+
+  // Feld löschen und alles neu zeichnen.
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-
   food.draw(ctx, tileSize);
   snake.draw(ctx, tileSize);
+
+  // Punkte oben links anzeigen.
+  // Die Schreibweise mit Backticks (`...${score}`) fügt den Wert
+  // der Variable in den Text ein, wie $"..." in C#.
+  ctx.fillStyle = "white";
+  ctx.font = "16px Arial";
+  ctx.textAlign = "left";
+  ctx.fillText(`Punkte: ${score}`, 8, 20);
+
+  // Game-Over-Anzeige in der Mitte.
+  if (gameOver) {
+    ctx.textAlign = "center";
+    ctx.font = "32px Arial";
+    ctx.fillText("Game Over", canvas.width / 2, canvas.height / 2);
+    ctx.font = "16px Arial";
+    ctx.fillText(
+      "Enter = Neustart",
+      canvas.width / 2,
+      canvas.height / 2 + 30
+    );
+  }
 }
 
-// Ruft gameLoop alle 150 Millisekunden auf.
 setInterval(gameLoop, 150);
