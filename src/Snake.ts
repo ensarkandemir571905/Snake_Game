@@ -1,64 +1,76 @@
 import { GameObject } from "./GameObject.js";
 
-// Ein "interface" beschreibt nur die Form eines Objekts:
-// Ein Segment hat eine x- und eine y-Position (Kachel).
 interface Segment {
   x: number;
   y: number;
 }
 
 export class Snake extends GameObject {
-  // Alle Körperteile. Das erste Element ist der Kopf.
-  // "private" = nur innerhalb der Klasse Snake sichtbar.
   private body: Segment[] = [];
-
-  // Bewegungsrichtung: dx = waagrecht, dy = senkrecht.
-  // Start: nach rechts (x wird pro Schritt um 1 größer).
   private dx = 1;
   private dy = 0;
 
-  constructor(startX: number, startY: number) {
-    // Der Kopf ist die Position des GameObject (x, y), Farbe "lime".
-    super(startX, startY, "lime");
+  // Merkt sich, ob die Schlange beim nächsten Schritt wachsen soll.
+  private growPending = false;
 
-    // Start mit 3 Segmenten: Kopf und zwei dahinter.
+  constructor(startX: number, startY: number) {
+    super(startX, startY, "lime");
     this.body.push({ x: startX, y: startY });
     this.body.push({ x: startX - 1, y: startY });
     this.body.push({ x: startX - 2, y: startY });
   }
 
-  // Ändert die Richtung, verbietet aber die direkte Umkehr,
-  // sonst würde die Schlange sofort in sich selbst laufen.
   setDirection(dx: number, dy: number): void {
     if (dx === -this.dx && dy === -this.dy) {
-      return; // Methode sofort beenden, nichts ändern
+      return;
     }
     this.dx = dx;
     this.dy = dy;
   }
 
-  // Ein Schritt nach vorne.
-  move(): void {
-    // Kopf um eine Kachel in Bewegungsrichtung verschieben.
-    this.x += this.dx;
-    this.y += this.dy;
-
-    // Neuen Kopf vorne in die Liste einfügen ...
-    this.body.unshift({ x: this.x, y: this.y });
-    // ... und die Schwanzspitze hinten entfernen.
-    // So sieht es aus, als würde die Schlange kriechen.
-    this.body.pop();
+  // Wird aufgerufen, wenn die Schlange Futter gefressen hat.
+  // Sie wächst nicht sofort, sondern beim nächsten Schritt.
+  grow(): void {
+    this.growPending = true;
   }
 
-  // ÜBERSCHREIBEN: Die Elternklasse zeichnet nur ein Quadrat,
-  // die Schlange zeichnet alle ihre Segmente.
-  // "override" sagt TypeScript, dass wir mit Absicht eine
-  // geerbte Methode ersetzen (wie in C#).
+  move(): void {
+    this.x += this.dx;
+    this.y += this.dy;
+    this.body.unshift({ x: this.x, y: this.y });
+
+    if (this.growPending) {
+      // Schwanzspitze NICHT entfernen: Die Schlange wird ein Segment länger.
+      this.growPending = false;
+    } else {
+      this.body.pop();
+    }
+  }
+
+  // Ist der Kopf außerhalb des Spielfelds?
+  // "||" bedeutet "oder", wie in C#.
+  hitsWall(gridSize: number): boolean {
+    return (
+      this.x < 0 ||
+      this.y < 0 ||
+      this.x >= gridSize ||
+      this.y >= gridSize
+    );
+  }
+
+  // Ist der Kopf auf einem anderen Körperteil?
+  hitsItself(): boolean {
+    // slice(1) macht eine Kopie der Liste ohne das erste Element (den Kopf).
+    // some(...) prüft, ob mindestens ein Segment auf der Kopfposition liegt.
+    // "(segment) => ..." ist eine Lambda-Funktion wie in C#.
+    return this.body
+      .slice(1)
+      .some((segment) => segment.x === this.x && segment.y === this.y);
+  }
+
   override draw(ctx: CanvasRenderingContext2D, tileSize: number): void {
     ctx.fillStyle = this.color;
-    // "for...of" läuft der Reihe nach durch jedes Element der Liste.
     for (const segment of this.body) {
-      // "- 1" lässt einen kleinen Spalt, damit man die Segmente sieht.
       ctx.fillRect(
         segment.x * tileSize,
         segment.y * tileSize,
